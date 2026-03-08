@@ -103,6 +103,16 @@
 #ifndef __VI_LOG_H
 #define __VI_LOG_H
 
+/* If vi-log.h is used with vi-lib.h ensure that vi-lib.h is included first. */
+
+#define VI_LOG_VI_LIB_H <vi-lib/vi-lib.h>
+
+#ifdef __has_include
+  #if __has_include(VI_LOG_VI_LIB_H)
+    #include VI_LOG_VI_LIB_H
+  #endif
+#endif
+
 #if 1  /* >> configuration */
 
 #include "vi-log-common.h"
