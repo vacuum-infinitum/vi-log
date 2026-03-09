@@ -249,6 +249,24 @@
   #define USE_VI_LOG_FMTSYM_MESSAGE_TIME_FORMAT "%h %e %T"
 #endif
 
+#if defined(VI_LOG_MISC) && (VI_LOG_MISC)
+  #define USE_VI_LOG_MISC 1
+#else
+  #define USE_VI_LOG_MISC 0
+#endif
+
+#if USE_VI_LOG_MISC || (defined(VI_LOG_MISC_MACROS) && (VI_LOG_MISC_MACROS))
+  #define USE_VI_LOG_MISC_MACROS 1
+#else
+  #define USE_VI_LOG_MISC_MACROS 0
+#endif
+
+#if USE_VI_LOG_MISC || (defined(VI_LOG_MISC_ARGP) && (VI_LOG_MISC_ARGP))
+  #define USE_VI_LOG_MISC_ARGP 1
+#else
+  #define USE_VI_LOG_MISC_ARGP 0
+#endif
+
 #endif /* << configuration */
 #if 1  /* >> declarations */
 
@@ -368,6 +386,15 @@ vi_log_quiet_set(bool quiet);
 bool
 vi_log_ready();
 
+#if USE_VI_LOG_MISC_ARGP
+
+struct argp;
+
+struct argp *
+vi_log_argp();
+
+#endif /* USE_VI_LOG_MISC_ARGP */
+
 #ifndef NDEBUG
 void
 vi_log_config_dump();
@@ -390,6 +417,18 @@ __vi_discard(int x, ...)
 
 #ifndef vi_cstr_bool
 #define vi_cstr_bool(x) ((x) ? "true" : "false")
+#endif
+
+#ifndef __vi_cstrfy
+#define __vi_cstrfy(x) #x
+#endif
+
+#ifndef vi_cstrfy
+#define vi_cstrfy(x) __vi_cstrfy(x)
+#endif
+
+#ifndef vi_cstr_quote
+#define vi_cstr_quote(x) "\"" x "\""
 #endif
 
 #endif /* << utils */
@@ -424,6 +463,21 @@ __vi_discard(int x, ...)
   #define vi_log_trc(...)         vi_discard(__VA_ARGS__)
 #endif
 
+#if USE_VI_LOG_MISC_MACROS
+#include <string.h>
+#include <errno.h>
+#include <signal.h>
+
+#define vi_log_errno(format, err, ...)          \
+  vi_log_err(format ": %s (%d)", ##__VA_ARGS__, \
+             strerror((int)(err)), (int)(err))
+
+#define vi_log_signo(format, sig, ...)          \
+  vi_log_err(format ": %s (%d)", ##__VA_ARGS__, \
+             strsignal((int)(sig)), (int)(sig))
+
+#endif /* USE_VI_LOG_MISC_MACROS */
+
 #endif /* << marco-interface */
 #if 1  /* >> implementation */
 #if defined(VI_LIB_IMPLEMENTATION) || defined(VI_LOG_IMPLEMENTATION)
@@ -431,19 +485,51 @@ __vi_discard(int x, ...)
 #include <string.h>
 #include <unistd.h> /* getpid() */
 
-static inline char const * __attribute__((always_inline))
+#define VI_LOG_LEVEL_OFF_S "off"
+#define VI_LOG_LEVEL_ERR_S "err"
+#define VI_LOG_LEVEL_WRN_S "wrn"
+#define VI_LOG_LEVEL_INF_S "inf"
+#define VI_LOG_LEVEL_DBG_S "dbg"
+#define VI_LOG_LEVEL_TRC_S "trc"
+
+static char const * const vi_log_level2s_lut[] = {
+  [VI_LOG_LEVEL_OFF] = VI_LOG_LEVEL_OFF_S,
+  [VI_LOG_LEVEL_ERR] = VI_LOG_LEVEL_ERR_S,
+  [VI_LOG_LEVEL_WRN] = VI_LOG_LEVEL_WRN_S,
+  [VI_LOG_LEVEL_INF] = VI_LOG_LEVEL_INF_S,
+  [VI_LOG_LEVEL_DBG] = VI_LOG_LEVEL_DBG_S,
+  [VI_LOG_LEVEL_TRC] = VI_LOG_LEVEL_TRC_S,
+};
+
+static inline size_t
+vi_log_level2s_lut_size()
+{
+  return sizeof(vi_log_level2s_lut) / sizeof(0[vi_log_level2s_lut]);
+}
+
+static inline char const *
 vi_log_level2s(vi_log_level_t level)
 {
-  static char const *lookup[] = {
-    [VI_LOG_LEVEL_ERR] = "err",
-    [VI_LOG_LEVEL_WRN] = "wrn",
-    [VI_LOG_LEVEL_INF] = "inf",
-    [VI_LOG_LEVEL_DBG] = "dbg",
-    [VI_LOG_LEVEL_TRC] = "trc",
-  };
+  assert(level < vi_log_level2s_lut_size());
+  return vi_log_level2s_lut[level];
+}
 
-  assert(level < sizeof(lookup) / sizeof(0[lookup]));
-  return lookup[level];
+static int
+s2vi_log_level(char const *str, vi_log_level_t *level)
+{
+  size_t i;
+
+  assert(str);
+  assert(level);
+
+  for (i = 0; i < vi_log_level2s_lut_size(); ++i) {
+    if (!strcmp(str, vi_log_level2s_lut[i])) {
+      *level = (vi_log_level_t)(i);
+      return 0;
+    }
+  }
+
+  return -EINVAL;
 }
 
 #if USE_VI_LOG_AGENT_STDERR
@@ -964,8 +1050,8 @@ vi_log_level()
 int
 vi_log_level_set(vi_log_level_t level)
 {
-  if (vi_log_level_limit() < level)
-    return -1;
+  if (!(level <= vi_log_level_limit()))
+    return -ERANGE;
 
   vi_log_state.level = level;
   return 0;
@@ -988,6 +1074,134 @@ vi_log_ready()
 {
   return vi_log_state.ready;
 }
+
+#if USE_VI_LOG_MISC_ARGP
+#include <argp.h>
+#include <ctype.h>
+
+#define vi_log_argp_key_level 'l'
+#define vi_log_argp_key_quiet 'q'
+
+static int
+vi_log_level_get_by_argp(char const *arg, vi_log_level_t *level)
+{
+  if (!arg || !level)
+    return -EINVAL;
+
+  if (isalpha(*arg))
+    return s2vi_log_level(arg, level);
+
+  if (isdigit(*arg) || *arg == '-' || *arg == '+') {
+    char      *end = NULL;
+    uintmax_t  tmp = strtoumax(arg, &end, 0);
+    if ((errno == ERANGE) || !(tmp <= vi_log_level_limit()))
+      return -ERANGE;
+    if ((errno == EINVAL) || !(end && *end == '\0'))
+      return -EINVAL;
+
+    *level = (vi_log_level_t)(tmp);
+    return 0;
+  }
+
+  return -EINVAL;
+}
+
+static int
+vi_log_level_set_by_argp(char const *arg)
+{
+  vi_log_level_t level;
+  int            rc;
+
+  rc = vi_log_level_get_by_argp(arg, &level);
+  if (rc < 0)
+    return rc;
+
+  return vi_log_level_set(level);
+}
+
+static error_t
+vi_log_argp_parser(int key, char *arg, struct argp_state *state)
+{
+  vi_log_config_t *config = NULL;
+
+  if (state->input)
+    config = state->input;
+
+  switch (key) {
+    case vi_log_argp_key_level: {
+      int rc = config
+        ? vi_log_level_get_by_argp(arg, &config->level)
+        : vi_log_level_set_by_argp(arg);
+      if (rc < 0)
+        argp_error(state,
+          (rc == -EINVAL) ? "log-level value is not valid" :
+          (rc == -ERANGE) ? "log-level value is out of range" :
+                            "unknown log-level error");
+    } break;
+
+    case vi_log_argp_key_quiet: {
+      if (config)
+        config->quiet = true;
+      else
+        vi_log_quiet_set(true);
+    } break;
+
+    default:
+      return ARGP_ERR_UNKNOWN;
+  }
+
+  return 0;
+}
+
+struct argp *
+vi_log_argp()
+{
+  static struct argp_option options[] = {
+    {
+      "log-level", vi_log_argp_key_level, "<level>", 0,
+      "Sets logger level. Where <level> is one of:\n"
+    #if VI_LOG_LEVEL_OFF <= USE_VI_LOG_LEVEL_LIMIT
+      "\t" VI_LOG_LEVEL_OFF_S ", " vi_cstrfy(VI_LOG_LEVEL_OFF)
+      "\tturn off messages\n"
+    #endif
+    #if VI_LOG_LEVEL_ERR <= USE_VI_LOG_LEVEL_LIMIT
+      "\t" VI_LOG_LEVEL_ERR_S ", " vi_cstrfy(VI_LOG_LEVEL_ERR)
+      "\tturn on messages of level up to " vi_cstr_quote(VI_LOG_LEVEL_ERR_S) "\n"
+    #endif
+    #if VI_LOG_LEVEL_WRN <= USE_VI_LOG_LEVEL_LIMIT
+      "\t" VI_LOG_LEVEL_WRN_S ", " vi_cstrfy(VI_LOG_LEVEL_WRN)
+      "\tturn on messages of level up to " vi_cstr_quote(VI_LOG_LEVEL_WRN_S) "\n"
+    #endif
+    #if VI_LOG_LEVEL_INF <= USE_VI_LOG_LEVEL_LIMIT
+      "\t" VI_LOG_LEVEL_INF_S ", " vi_cstrfy(VI_LOG_LEVEL_INF)
+      "\tturn on messages of level up to " vi_cstr_quote(VI_LOG_LEVEL_INF_S) "\n"
+    #endif
+    #if VI_LOG_LEVEL_DBG <= USE_VI_LOG_LEVEL_LIMIT
+      "\t" VI_LOG_LEVEL_DBG_S ", " vi_cstrfy(VI_LOG_LEVEL_DBG)
+      "\tturn on messages of level up to " vi_cstr_quote(VI_LOG_LEVEL_DBG_S) "\n"
+    #endif
+    #if VI_LOG_LEVEL_TRC <= USE_VI_LOG_LEVEL_LIMIT
+      "\t" VI_LOG_LEVEL_TRC_S ", " vi_cstrfy(VI_LOG_LEVEL_TRC)
+      "\tturn on messages of level up to " vi_cstr_quote(VI_LOG_LEVEL_TRC_S) "\n"
+    #endif
+      "", 0
+    },
+    {
+      "log-quiet", vi_log_argp_key_quiet, NULL, 0,
+      "Sets logger quiet. "
+      "Which turns of all messaging ignoring current log level.", 0
+    },
+    { NULL, 0, NULL, 0, NULL, 0 }
+  };
+
+  static struct argp argp = {
+    .options = options,
+    .parser  = vi_log_argp_parser
+  };
+  return &argp;
+}
+
+#endif /* USE_VI_LOG_MISC_ARGP */
 
 #ifndef NDEBUG
 #include <stdio.h>
