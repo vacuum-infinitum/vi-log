@@ -286,7 +286,7 @@ typedef struct {
   bool           no_pthread_mutex;
 } vi_log_config_t;
 
-static inline vi_log_config_t __attribute__((always_inline))
+static __always_inline vi_log_config_t
 vi_log_config_default()
 {
   return (vi_log_config_t) {
@@ -315,7 +315,7 @@ typedef struct {
   char const *function_name;
 } vi_log_source_location_t;
 
-static inline vi_log_source_location_t __attribute__((always_inline))
+static __always_inline vi_log_source_location_t
 __vi_log_source_location(char const *file_name, int file_line, char const *function_name)
 {
   return (vi_log_source_location_t) {
@@ -356,11 +356,11 @@ vi_log_fini();
 
 int
 vi_log_vexec(vi_log_source_location_t source_location, vi_log_level_t level, char const *format, va_list arguments)
-  __attribute__((format(printf, 3, 0)));
+  __attribute__((__format__(printf, 3, 0)));
 
 int
 vi_log_exec(vi_log_source_location_t source_location, vi_log_level_t level, char const *format, ...)
-  __attribute__((format(printf, 3, 4)));
+  __attribute__((__format__(printf, 3, 4)));
 
 int
 vi_log_agent_add(vi_log_agent_t const *agent);
@@ -368,8 +368,9 @@ vi_log_agent_add(vi_log_agent_t const *agent);
 int
 vi_log_mutex_set(vi_log_mutex_t const *mutex);
 
-vi_log_level_t
-vi_log_level_limit();
+__extern_always_inline vi_log_level_t
+vi_log_level_limit()
+  __attribute_const__;
 
 vi_log_level_t
 vi_log_level();
@@ -404,11 +405,13 @@ vi_log_config_dump() {}
 #endif
 
 #endif /* << declarations */
-#if 1  /* >> utils */
+#if 1  /* >> vi-lib parts for standalone use */
 
 #ifndef vi_discard
-static inline __attribute__((__always_inline__)) int
+static __always_inline int
 __vi_discard(int x, ...)
+  __attribute_const__
+  __attribute_artificial__
 {
   return x;
 }
@@ -431,7 +434,7 @@ __vi_discard(int x, ...)
 #define vi_cstr_quote(x) "\"" x "\""
 #endif
 
-#endif /* << utils */
+#endif /* << vi-lib parts for standalone use */
 #if 1  /* >> marco-interface */
 
 #define vi_log(level, format, ...) \
@@ -501,13 +504,13 @@ static char const * const vi_log_level2s_lut[] = {
   [VI_LOG_LEVEL_TRC] = VI_LOG_LEVEL_TRC_S,
 };
 
-static inline size_t
+static __always_inline size_t
 vi_log_level2s_lut_size()
 {
   return sizeof(vi_log_level2s_lut) / sizeof(0[vi_log_level2s_lut]);
 }
 
-static inline char const *
+static __always_inline char const *
 vi_log_level2s(vi_log_level_t level)
 {
   assert(level < vi_log_level2s_lut_size());
@@ -600,7 +603,7 @@ vi_log_format_message_content(FILE *stream, vi_log_query_t const *query)
   vfprintf(stream, query->message.format, *(va_list *)&(query->message.arguments));
 }
 
-static inline vi_log_format_exec_t __attribute__((always_inline))
+static __always_inline vi_log_format_exec_t
 vi_log_format_by_sym(int sym)
 {
   static vi_log_format_exec_t lookup[] = {
@@ -631,13 +634,13 @@ vi_log_format_by_sym(int sym)
 
 static int vi_log_agent_stderr_format[] = USE_VI_LOG_AGENT_STDERR_FORMAT;
 
-static inline size_t __attribute__((always_inline))
+static __always_inline size_t
 vi_log_agent_stderr_format_length()
 {
   return sizeof(vi_log_agent_stderr_format) / sizeof(0[vi_log_agent_stderr_format]);
 }
 
-static inline int __attribute__((always_inline))
+static __always_inline int
 vi_log_agent_stderr_format_symbol(size_t index)
 {
   assert(index < vi_log_agent_stderr_format_length());
@@ -811,13 +814,13 @@ vi_log_state_mutex_unlock()
   return rc;
 }
 
-static inline size_t
+static __always_inline size_t
 vi_log_state_agents_count()
 {
   return sizeof(vi_log_state.agents) / sizeof(0[vi_log_state.agents]);
 }
 
-static inline vi_log_agent_t const *
+static __always_inline vi_log_agent_t const *
 vi_log_state_agent(size_t index)
 {
   assert(index < vi_log_state_agents_count());
@@ -904,7 +907,7 @@ vi_log_fini()
 #if USE_VI_LOG_INITFINI_ARRAY
 
 static void
-vi_log_init_array(int argc, char **argv, char **envp)
+__vi_log_init_array(int argc, char **argv, char **envp)
 {
   vi_log_config_t  config = vi_log_config_default();
   char            *pexec  = NULL;
@@ -918,21 +921,21 @@ vi_log_init_array(int argc, char **argv, char **envp)
 }
 
 static void
-vi_log_fini_array()
+__vi_log_fini_array()
 {
   vi_log_state_fini();
 }
 
-void (* const __vi_log_init_array[])(int, char **, char **)
-  __attribute__((section(".init_array"), aligned(sizeof(void *)))) =
+void (* const vi_log_init_array[])(int, char **, char **)
+  __attribute__((__section__(".init_array"), __aligned__(sizeof(void *)))) =
 {
-  &vi_log_init_array
+  &__vi_log_init_array
 };
 
-void (* const __vi_log_fini_array[])()
-  __attribute__((section(".fini_array"), aligned(sizeof(void *)))) =
+void (* const vi_log_fini_array[])()
+  __attribute__((__section__(".fini_array"), __aligned__(sizeof(void *)))) =
 {
-  &vi_log_fini_array
+  &__vi_log_fini_array
 };
 
 #endif
@@ -1208,7 +1211,7 @@ vi_log_argp()
 
 #if USE_VI_LOG_AGENT_STDERR
 
-static inline char const * __attribute__((always_inline))
+static __always_inline char const *
 vi_log_format_dsc_by_sym(int sym)
 {
   static char const *lookup[] = {
@@ -1295,7 +1298,6 @@ vi_log_config_dump()
   printf("  USE_VI_LOG_AGENTS_COUNT: %d\n", USE_VI_LOG_AGENTS_COUNT);
   printf("  USE_VI_LOG_MUTEX_PTHREAD: %s\n", vi_cstr_bool(USE_VI_LOG_MUTEX_PTHREAD));
   printf("  USE_VI_LOG_INITFINI_ARRAY: %s\n", vi_cstr_bool(USE_VI_LOG_INITFINI_ARRAY));
-
 }
 
 #endif
