@@ -62,9 +62,9 @@ Most features and functions are self-explanatory, but I have tried to explain ot
 #ifndef __VI_LOG_CONFIG_H
 #define __VI_LOG_CONFIG_H
 
-#define VI_LOG_LEVEL        VI_LOG_LEVEL_WRN // set initial logging level
-#define VI_LOG_LEVEL_LIMIT  VI_LOG_LEVEL_INF // set maximal logging level
-#define VI_LOG_AGENT_STDERR 1                // enable stderr logging agent
+#define VI_LOG_CFG_LEVEL        VI_LOG_LEVEL_WRN // set initial logging level
+#define VI_LOG_CFG_LEVEL_LIMIT  VI_LOG_LEVEL_INF // set maximal logging level
+#define VI_LOG_CFG_AGENT_STDERR 1                // enable stderr logging agent
 
 #endif//__VI_LOG_CONFIG_H
 
@@ -75,42 +75,42 @@ Most features and functions are self-explanatory, but I have tried to explain ot
 
 int main(int argc, char **argv) {
   // 1. initialize library with defaults
-  vi_log_init(argv[0], NULL);
+  log_init(argv[0], nullptr);
 
   // 2. use macros to log messages
   if (argc < 2) {
     // this message will be printed
-    vi_log_err("Expected at least one argument");
+    LogE("Expected at least one argument");
     return 1;
   }
 
   if (argc > 2) {
     // this message will be printed
-    vi_log_wrn("Got too many arguments, only the first will be used");
+    LogW("Got too many arguments, only the first will be used");
   }
 
-  // this message will NOT be printed because inital logging level is VI_LOG_LEVEL_WRN
-  vi_log_inf("Hello %s?", argv[1]);
+  // this message will NOT be printed because inital logging level is LOG_LEVEL_WRN
+  LogI("Hello %s?", argv[1]);
 
-  { // this logging calls will be STRIPPED because maximal logging level is VI_LOG_LEVEL_INF
-    vi_log_dbg("%d", 42);
-    vi_log_trc("%zu", sizeof(int));
+  { // this logging calls will be STRIPPED because maximal logging level is LOG_LEVEL_INF
+    LogD("%d", 42);
+    LogT("%zu", sizeof(int));
   }
 
   // change log level at runtime
-  vi_log_level_set(VI_LOG_LEVEL_INF);
+  log_level_set(LOG_LEVEL_INF);
 
-  vi_log_inf("Hello %s!", argv[1]);
+  LogI("Hello %s!", argv[1]);
 
-  { // this is a no-op because VI_LOG_LEVEL_TRC is greater than maximal logging level
-    vi_log_level_set(VI_LOG_LEVEL_TRC);
+  { // this is a no-op because LOG_LEVEL_TRC is greater than maximal logging level
+    log_level_set(LOG_LEVEL_TRC);
   }
 
   // skip any messages after this call
-  vi_log_quiet_set(true);
+  log_quiet_set(true);
 
   // 3. finalize library
-  vi_log_fini();
+  log_fini();
   return 0;
 }
 ```
