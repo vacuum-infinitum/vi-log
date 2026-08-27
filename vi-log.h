@@ -422,10 +422,10 @@ log_config_dump();
 #if 1  //>> vi-lib parts for standalone use
 
 #ifndef discard
-static __always_inline int
-__discard(int x, ...) __attribute_const__
+static __always_inline void
+__discard(int x, ...)
 {
-  return x;
+  (void)(x);
 }
 #define discard(...) __discard(0, __VA_ARGS__)
 #endif
