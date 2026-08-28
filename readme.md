@@ -13,7 +13,7 @@ Depends only on **Standard C library**.
 
 Support for compile-time configuration using **feature-test-macros**.\
 Support for search and auto-inclusion of a configuration header containing these macros.\
-Example of such header is [`vi-log-config-template.h`](/vi-log-config-template.h) which contains all supported macros with their documentation.
+Example of such header is [`vi-log-config-template.h`](./vi-log-config-template.h) which contains all supported macros with their documentation.
 
 Out of the box configurable logging agents (aka sinks):\
 **stderr agent** - outputs logging messages to ~~you guessed it~~ [**stderr** I/O stream](https://www.man7.org/linux/man-pages/man3/stderr.3.html) with configurable output format\
@@ -31,7 +31,7 @@ Most features and functions are self-explanatory, but I have tried to explain ot
 
 ## Usage
 
-1. Copy [`vi-log.h`](/vi-log.h) and [`vi-log-common.h`](/vi-log-common.h) in a desirable place where your compiler can find them.
+1. Copy [`vi-log.h`](./vi-log.h) and [`vi-log-common.h`](./vi-log-common.h) in a desirable place where your compiler can find them.
 
 2. Provide feature-test-macros for library configuration.\
    Either via compilation command line or via configuration header.\
@@ -41,12 +41,12 @@ Most features and functions are self-explanatory, but I have tried to explain ot
    preferably a file you're not editing frequently. This file should define one of the implementation macros:\
    `VI_LOG_IMPLEMENTATION` or `VI_LIB_IMPLEMENTATION` to actually enable the function definitions.
 
-4. Create and add custom logging agents. using `vi_log_agent_add(...)` function.\
+4. Create and add custom logging agents. using `log_agent_add(...)` function.\
    *This step is optional if user is satisfied with out-of-the-box logging agents and enabled at least one during step 2.*
 
 5. Initialize library.
 
-6. Use [`vi-log.h`](/vi-log.h) header throughout your project, log messages using `vi_log_<lvl>(...)` macro-functions.
+6. Use [`vi-log.h`](./vi-log.h) header throughout your project, log messages using `Log<lvl>(...)` macro-functions.
 
 7. ***???***
 
@@ -62,9 +62,9 @@ Most features and functions are self-explanatory, but I have tried to explain ot
 #ifndef __VI_LOG_CONFIG_H
 #define __VI_LOG_CONFIG_H
 
-#define VI_LOG_CFG_LEVEL        VI_LOG_LEVEL_WRN // set initial logging level
-#define VI_LOG_CFG_LEVEL_LIMIT  VI_LOG_LEVEL_INF // set maximal logging level
-#define VI_LOG_CFG_AGENT_STDERR 1                // enable stderr logging agent
+#define VI_LOG_CFG_LEVEL        LOG_LEVEL_WRN // set initial logging level
+#define VI_LOG_CFG_LEVEL_LIMIT  LOG_LEVEL_INF // set maximal logging level
+#define VI_LOG_CFG_AGENT_STDERR 1             // enable stderr logging agent
 
 #endif//__VI_LOG_CONFIG_H
 
