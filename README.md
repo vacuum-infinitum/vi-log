@@ -56,7 +56,7 @@ Most features and functions are self-explanatory, but I have tried to explain ot
 
 ### minimal setup for stderr-agent with custom logging levels
 
-```C
+```c
 // vi-log-config.h
 //   file with custom configuration that will be found by <vi-log.h>
 #ifndef __VI_LOG_CONFIG_H
