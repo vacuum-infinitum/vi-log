@@ -1,7 +1,10 @@
 // ----------------------------------------------------------------------------
-// vi-log-common.h - v1.1 - public domain
+// vi-log.h - v1.0.0 - https://gitlab.com/vacuum-infinitum/vi-log
 //
-// Part of a headers-only library for logging.
+// Copyright (c) 2026 vacuum-infinitum
+// SPDX-License-Identifier: MIT
+//
+// Part of a header-only library for logging.
 //
 // This part contains common definitions that are used by vi-log.h
 // and can be used by custom configuration header.

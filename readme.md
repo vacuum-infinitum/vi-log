@@ -35,7 +35,7 @@ Most features and functions are self-explanatory, but I have tried to explain ot
 
 2. Provide feature-test-macros for library configuration.\
    Either via compilation command line or via configuration header.\
-   *This step is of optional if user is satisfied with default library configuration and desires to add a custom logging agent.*
+   *This step is optional if user is satisfied with default library configuration and desires to add a custom logging agent.*
 
 3. As for most **stb-like libraries** you should select *exactly one* C/C++ source file that actually instantiates the code,\
    preferably a file you're not editing frequently. This file should define one of the implementation macros:\
@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
     LogW("Got too many arguments, only the first will be used");
   }
 
-  // this message will NOT be printed because inital logging level is LOG_LEVEL_WRN
+  // this message will NOT be printed because initial logging level is LOG_LEVEL_WRN
   LogI("Hello %s?", argv[1]);
 
   { // this logging calls will be STRIPPED because maximal logging level is LOG_LEVEL_INF
@@ -114,3 +114,7 @@ int main(int argc, char **argv) {
   return 0;
 }
 ```
+
+## License
+
+Licensed under the [MIT License](./LICENSE).

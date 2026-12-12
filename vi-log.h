@@ -1,7 +1,10 @@
 // ----------------------------------------------------------------------------
-// vi-log.h - v1.1 - public domain
+// vi-log.h - v1.0.0 - https://gitlab.com/vacuum-infinitum/vi-log
 //
-// Part of a headers-only library for logging.
+// Copyright (c) 2026 vacuum-infinitum
+// SPDX-License-Identifier: MIT
+//
+// Part of a header-only library for logging.
 //
 // GENERAL INFO:
 //  This library uses two mechanics to work:
@@ -37,7 +40,7 @@
 //
 //     3) Auto-inclusion of a 'configuration' header while including this file:
 //        This method has two ways of work:
-//          a) Library checks exsitence of a header named "vi-log-config.h"
+//          a) Library checks existence of a header named "vi-log-config.h"
 //             via `__has_include()` macro. And, if present, includes it
 //             before configuration step in this header.
 //
@@ -67,7 +70,7 @@
 //     one of the methods mentioned above.
 //
 //  3. Include vi-log.h and "generate" it's implementation
-//     in on of the *.c files.
+//     in one of the *.c files.
 //
 //  4. Setup logging agents:
 //     1) Manually add custom agents using runtime function:
@@ -83,7 +86,7 @@
 //     2) Automagically using feature macro:
 //        `VI_LOG_CFG_INITFINI_ARRAY`
 //
-//  5. Use vi-log.h throughout your project:
+//  6. Use vi-log.h throughout your project:
 //     1) With direct function calls:
 //        `log_exec()`
 //        `log_vexec()`
@@ -172,13 +175,13 @@
 # define USE_VI_LOG_AGENT_STDERR 0
 #endif
 
-#ifdef VI_LOG_CFG_AGENT_SYSLOG
+#if defined(VI_LOG_CFG_AGENT_SYSLOG) && (VI_LOG_CFG_AGENT_SYSLOG)
 # define USE_VI_LOG_AGENT_SYSLOG 1
 #else
 # define USE_VI_LOG_AGENT_SYSLOG 0
 #endif
 
-#define USE_VI_LOG_AGENTS_LIB_COUNT USE_VI_LOG_AGENT_STDERR + USE_VI_LOG_AGENT_SYSLOG
+#define USE_VI_LOG_AGENTS_LIB_COUNT (USE_VI_LOG_AGENT_STDERR + USE_VI_LOG_AGENT_SYSLOG)
 
 #if defined(VI_LOG_CFG_AGENTS_EXT_COUNT) && (VI_LOG_CFG_AGENTS_EXT_COUNT > 0)
 # define USE_VI_LOG_AGENTS_COUNT (USE_VI_LOG_AGENTS_LIB_COUNT + VI_LOG_CFG_AGENTS_EXT_COUNT)
@@ -341,7 +344,7 @@ struct log_message {
   time_t           time;
   log_level        level;
   char      const *format;
-  va_list          arguments;
+  va_list         *arguments;
 };
 
 struct log_query {
@@ -588,11 +591,17 @@ static inline void
 __log_format_message_time(FILE *stream, struct log_query const *query)
 {
   struct tm message_time_tm;
-  stream->_IO_write_ptr +=
-    strftime(stream->_IO_write_ptr,
-             stream->_IO_write_end - stream->_IO_write_ptr,
-             USE_VI_LOG_FMTSYM_MESSAGE_TIME_FORMAT,
-             localtime_r(&query->message.time, &message_time_tm));
+  char      buf[64];
+  size_t    len;
+
+  if (!localtime_r(&query->message.time, &message_time_tm))
+    return;
+
+  len = strftime(buf, sizeof(buf),
+                 USE_VI_LOG_FMTSYM_MESSAGE_TIME_FORMAT,
+                 &message_time_tm);
+  if (len > 0)
+    fwrite(buf, sizeof(*buf), len, stream);
 }
 
 static inline void
@@ -610,7 +619,7 @@ __log_format_message_level_str(FILE *stream, struct log_query const *query)
 static inline void
 __log_format_message_content(FILE *stream, struct log_query const *query)
 {
-  vfprintf(stream, query->message.format, *(va_list *)&(query->message.arguments));
+  vfprintf(stream, query->message.format, *query->message.arguments);
 }
 
 static __always_inline __log_format_f
@@ -661,6 +670,9 @@ __log_agent_stderr_exec(void *user, struct log_query const *query)
   query_str    = nullptr;
   query_str_sz = 0;
   query_stream = open_memstream(&query_str, &query_str_sz);
+  if (!query_stream)
+    return;
+
   __fsetlocking(query_stream, FSETLOCKING_BYCALLER);
   for (index = 0; index < __log_agent_stderr_format_size(); ++index) {
     int sym = __log_agent_stderr_format_symbol(index);
@@ -716,7 +728,7 @@ __log_agent_syslog_exec(void *user, struct log_query const *query)
   if (priority < 0)
     return;
 
-  vsyslog(priority, query->message.format, *(va_list *)&(query->message.arguments));
+  vsyslog(priority, query->message.format, *query->message.arguments);
 }
 
 static void
@@ -949,6 +961,7 @@ __log_vexec_core(struct log_source_location const *source_location,
   struct log_query        query;
   size_t                  index;
   struct log_agent const *agent;
+  va_list                 arguments_copy;
 
   query.process_info    = &__log_state.process_info;
   query.source_location = source_location;
@@ -962,9 +975,10 @@ __log_vexec_core(struct log_source_location const *source_location,
     if (!agent || !agent->exec)
       continue;
 
-    va_copy(query.message.arguments, arguments);
+    va_copy(arguments_copy, arguments);
+    query.message.arguments = &arguments_copy;
     agent->exec(agent->user, &query);
-    va_end(query.message.arguments);
+    va_end(arguments_copy);
   }
   __log_state_mutex_unlock();
 }
@@ -1031,7 +1045,8 @@ log_mutex_set(struct log_mutex const *mutex)
   if (__log_state.locked)
     return -1;
 
-  if (!mutex->lock
+  if (!mutex
+   || !mutex->lock
    || !mutex->unlock)
     return -2;
 
@@ -1098,10 +1113,13 @@ __log_level_get_by_argp(char const *arg, log_level *level)
 
   if (isdigit(*arg) || *arg == '-' || *arg == '+') {
     char      *end = nullptr;
-    uintmax_t  tmp = strtoumax(arg, &end, 0);
+    uintmax_t  tmp;
+
+    errno = 0;
+    tmp   = strtoumax(arg, &end, 0);
     if ((errno == ERANGE) || !(tmp <= log_level_limit()))
       return -ERANGE;
-    if ((errno == EINVAL) || !(end && *end == '\0'))
+    if ((errno == EINVAL) || !(end && end != arg && *end == '\0'))
       return -EINVAL;
 
     *level = (log_level)(tmp);
@@ -1163,10 +1181,9 @@ log_argp()
 {
   static struct argp_option options[] = {
     {
-      "log-level", __log_argp_key_level, "<str|num>", 0,
-      "Sets logger level to <str|num>.\n"
-      "Available values for <str|num> are:\n"
-      "\t" __LOG_LEVEL_OFF_S "|" STRFY(LOG_LEVEL_OFF)
+      "log-level", __log_argp_key_level, "<lvl>", 0,
+      "Set log level ("
+      __LOG_LEVEL_OFF_S "|" STRFY(LOG_LEVEL_OFF)
     #if LOG_LEVEL_ERR <= USE_VI_LOG_LEVEL_LIMIT
       ", " __LOG_LEVEL_ERR_S "|" STRFY(LOG_LEVEL_ERR)
     #endif
@@ -1182,12 +1199,11 @@ log_argp()
     #if LOG_LEVEL_TRC <= USE_VI_LOG_LEVEL_LIMIT
       ", " __LOG_LEVEL_TRC_S "|" STRFY(LOG_LEVEL_TRC)
     #endif
-      "", 1
+      ").", 1
     },
     {
       "log-quiet", __log_argp_key_quiet, nullptr, 0,
-      "Sets logger quiet. "
-      "Which turns of all messaging ignoring current logger level.", 2
+      "Suppress all log output regardless of log level.", 2
     },
     { nullptr, 0, nullptr, 0, nullptr, 0 }
   };

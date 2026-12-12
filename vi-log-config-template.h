@@ -1,7 +1,10 @@
 // ----------------------------------------------------------------------------
-// vi-log-config-template.h - v1.1 - public domain
+// vi-log.h - v1.0.0 - https://gitlab.com/vacuum-infinitum/vi-log
 //
-// Part of a headers-only library for logging.
+// Copyright (c) 2026 vacuum-infinitum
+// SPDX-License-Identifier: MIT
+//
+// Part of a header-only library for logging.
 //
 // This header is a template for a custom configuration header that can be used
 // by vi-log.h in a compile-time configuration step. It contains all possible
@@ -141,7 +144,7 @@
 // Usually it happens somewhere around the start/end of a `main()` function.
 //
 // This macro exploits init_array/fini_array sections in ELF binaries
-// to initialize/finalize logger gracefuly before/after call to `main()`
+// to initialize/finalize logger gracefully before/after call to `main()`
 // function, relieving the user from thinking about it.
 //
 // This kind of initialization uses argv[0] to determine program name
