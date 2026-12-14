@@ -1108,10 +1108,10 @@ __log_level_get_by_argp(char const *arg, log_level *level)
   if (!arg || !level)
     return -EINVAL;
 
-  if (isalpha(*arg))
+  if (isalpha((unsigned char)(*arg)))
     return __s2log_level(arg, level);
 
-  if (isdigit(*arg) || *arg == '-' || *arg == '+') {
+  if (isdigit((unsigned char)(*arg)) || *arg == '-' || *arg == '+') {
     char      *end = nullptr;
     uintmax_t  tmp;
 
