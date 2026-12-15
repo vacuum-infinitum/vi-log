@@ -555,7 +555,7 @@ __s2log_level(char const *str, log_level *level)
 #include <time.h>
 #include <locale.h>
 
-typedef void (* __log_format_f)(FILE *, struct log_query const *);
+typedef void (* __log_format_fn)(FILE *, struct log_query const *);
 
 static inline void
 __log_format_process_info_id(FILE *stream, struct log_query const *query)
@@ -622,10 +622,10 @@ __log_format_message_content(FILE *stream, struct log_query const *query)
   vfprintf(stream, query->message.format, *query->message.arguments);
 }
 
-static __always_inline __log_format_f
+static __always_inline __log_format_fn
 __log_format_by_sym(int sym)
 {
-  static __log_format_f lookup[] = {
+  static __log_format_fn lookup[] = {
     [LOG_FMTSYM2IDX(LOG_FMTSYM_PROCESS_ID)]           = &__log_format_process_info_id,
     [LOG_FMTSYM2IDX(LOG_FMTSYM_PROCESS_NAME)]         = &__log_format_process_info_name,
     [LOG_FMTSYM2IDX(LOG_FMTSYM_SOURCE_FILE_NAME)]     = &__log_format_source_location_file_name,
