@@ -63,8 +63,8 @@
 // ----------------------------------------------------------------------------
 
 #define LOG_FMTSYM_OFF                  256
-#define LOG_FMTIDX2SYM(x)               (x + LOG_FMTSYM_OFF)
-#define LOG_FMTSYM2IDX(x)               (x - LOG_FMTSYM_OFF)
+#define LOG_FMTIDX2SYM(x)               ((x) + LOG_FMTSYM_OFF)
+#define LOG_FMTSYM2IDX(x)               ((x) - LOG_FMTSYM_OFF)
 
 #define LOG_FMTSYM_PROCESS_ID           LOG_FMTIDX2SYM(0)
 #define LOG_FMTSYM_PROCESS_NAME         LOG_FMTIDX2SYM(1)

@@ -271,6 +271,49 @@
 #endif
 
 #endif //<< configuration
+#if 1  //>> vi-lib parts for standalone use
+
+#ifndef always_inline
+#define always_inline                   inline __attribute__((__always_inline__))
+#endif
+
+#ifndef gnu_inline
+#define gnu_inline                      __attribute__((__gnu_inline__))
+#endif
+
+#ifndef extern_inline
+#define extern_inline                   extern inline gnu_inline
+#endif
+
+#ifndef __attr_const
+#define __attr_const                    __attribute__((__const__))
+#endif
+
+#if (__STDC_VERSION__ <= 201710L) && !defined(nullptr)
+# define nullptr NULL
+#endif
+
+#ifndef discard
+static always_inline void
+__discard(int x, ...)
+{ (void)(x); }
+
+#define discard(...) __discard(0, __VA_ARGS__)
+#endif
+
+#ifndef bool2s
+#define bool2s(x) ((x) ? "true" : "false")
+#endif
+
+#ifndef __STRFY
+#define __STRFY(x) #x
+#endif
+
+#ifndef STRFY
+#define STRFY(x) __STRFY(x)
+#endif
+
+#endif //<< vi-lib parts for standalone use
 #if 1  //>> declarations
 
 #include <stddef.h>
@@ -289,9 +332,8 @@ struct log_config {
   bool      no_pthread_mutex;
 };
 
-static __always_inline
-struct log_config
-log_config_default()
+static always_inline struct log_config
+log_config_default(void)
 {
   return (struct log_config) {
     .level            = USE_VI_LOG_LEVEL,
@@ -319,19 +361,14 @@ struct log_source_location {
   char const *function_name;
 };
 
-static __always_inline
-struct log_source_location
+static always_inline struct log_source_location
 __log_source_location(char const *file,
                       int         file_line,
                       char const *function_name)
 {
-  char const *file_name =
-    __builtin_strrchr(file, '/')
-      ? (__builtin_strrchr(file, '/') + 1)
-      : (file);
-
+  char const *slash = __builtin_strrchr(file, '/');
   return (struct log_source_location) {
-    .file_name     = file_name,
+    .file_name     = slash ? slash + 1 : file,
     .file_line     = file_line,
     .function_name = function_name
   };
@@ -364,7 +401,7 @@ int
 log_init(char const *pexec, struct log_config const *config);
 
 void
-log_fini();
+log_fini(void);
 
 int
 log_vexec(struct log_source_location        source_location,
@@ -386,66 +423,42 @@ log_agent_add(struct log_agent const *agent);
 int
 log_mutex_set(struct log_mutex const *mutex);
 
-__extern_inline log_level
-log_level_limit()
-  __attribute_const__;
+extern_inline log_level
+log_level_limit(void)
+  __attr_const;
 
 log_level
-log_level_current();
+log_level_current(void);
 
 int
 log_level_set(log_level level);
 
 bool
-log_quiet();
+log_quiet(void);
 
 void
 log_quiet_set(bool quiet);
 
 bool
-log_ready();
+log_ready(void);
 
 #if USE_VI_LOG_MISC_ARGP
 
 struct argp;
 
 struct argp *
-log_argp();
+log_argp(void);
 
 #endif // USE_VI_LOG_MISC_ARGP
 
 #ifndef NDEBUG
 void
-log_config_dump();
+log_config_dump(void);
 #else
-#define log_config_dump()
+#define log_config_dump() ((void)0)
 #endif
 
 #endif //<< declarations
-#if 1  //>> vi-lib parts for standalone use
-
-#ifndef discard
-static __always_inline void
-__discard(int x, ...)
-{
-  (void)(x);
-}
-#define discard(...) __discard(0, __VA_ARGS__)
-#endif
-
-#ifndef bool2s
-#define bool2s(x) ((x) ? "true" : "false")
-#endif
-
-#ifndef __STRFY
-#define __STRFY(x) #x
-#endif
-
-#ifndef STRFY
-#define STRFY(x) __STRFY(x)
-#endif
-
-#endif //<< vi-lib parts for standalone use
 #if 1  //>> macro-interface
 
 #define Log(level, format, ...) \
@@ -500,6 +513,7 @@ __discard(int x, ...)
 #include <string.h>
 #include <unistd.h> /* getpid() */
 #include <assert.h>
+#include <stdatomic.h>
 
 #define __LOG_LEVEL_OFF_S "off"
 #define __LOG_LEVEL_ERR_S "err"
@@ -517,13 +531,13 @@ static char const * const __log_level2s_lut[] = {
   [LOG_LEVEL_TRC] = __LOG_LEVEL_TRC_S,
 };
 
-static __always_inline size_t
-__log_level2s_lut_size()
+static always_inline size_t
+__log_level2s_lut_size(void)
 {
-  return sizeof(__log_level2s_lut) / sizeof(0[__log_level2s_lut]);
+  return sizeof(__log_level2s_lut) / sizeof(*__log_level2s_lut);
 }
 
-static __always_inline char const *
+static always_inline char const *
 __log_level2s(log_level level)
 {
   assert(level < __log_level2s_lut_size());
@@ -622,7 +636,7 @@ __log_format_message_content(FILE *stream, struct log_query const *query)
   vfprintf(stream, query->message.format, *query->message.arguments);
 }
 
-static __always_inline __log_format_fn
+static always_inline __log_format_fn
 __log_format_by_sym(int sym)
 {
   static __log_format_fn lookup[] = {
@@ -644,13 +658,13 @@ __log_format_by_sym(int sym)
 
 static int __log_agent_stderr_format[] = USE_VI_LOG_AGENT_STDERR_FORMAT;
 
-static __always_inline size_t
-__log_agent_stderr_format_size()
+static always_inline size_t
+__log_agent_stderr_format_size(void)
 {
-  return sizeof(__log_agent_stderr_format) / sizeof(0[__log_agent_stderr_format]);
+  return sizeof(__log_agent_stderr_format) / sizeof(*__log_agent_stderr_format);
 }
 
-static __always_inline int
+static always_inline int
 __log_agent_stderr_format_symbol(size_t index)
 {
   assert(index < __log_agent_stderr_format_size());
@@ -757,13 +771,21 @@ struct log_mutex_pthread_data {
 static inline int
 __log_mutex_pthread_lock(void *user)
 {
-  return pthread_mutex_lock(&((struct log_mutex_pthread_data *)(user))->mutex);
+  int rc = pthread_mutex_lock(&((struct log_mutex_pthread_data *)(user))->mutex);
+  if (rc != 0)
+    return -rc;
+
+  return 0;
 }
 
 static inline int
 __log_mutex_pthread_unlock(void *user)
 {
-  return pthread_mutex_unlock(&((struct log_mutex_pthread_data *)(user))->mutex);
+  int rc = pthread_mutex_unlock(&((struct log_mutex_pthread_data *)(user))->mutex);
+  if (rc != 0)
+    return -rc;
+
+  return 0;
 }
 
 static struct log_mutex_pthread_data __log_mutex_pthread_data = {
@@ -781,60 +803,43 @@ struct log_state {
   struct log_process_info        process_info;
   struct log_mutex        const *mutex;
   struct log_agent        const *agents[USE_VI_LOG_AGENTS_COUNT];
-  log_level                      level;
-  bool                           quiet;
-  bool                           ready;
-  bool                           locked;
+  _Atomic(log_level)             level;
+  atomic_bool                    quiet;
+  atomic_bool                    ready;
+  atomic_bool                    locked;
 };
 
 static struct log_state __log_state;
 
 static int
-__log_state_mutex_lock()
+__log_state_mutex_lock(void)
 {
   struct log_mutex const *mutex = __log_state.mutex;
-  int                     rc;
 
-  if (!(mutex)
-   || !(mutex->lock)
-   || !(mutex->unlock))
-    return -1;
+  if (!mutex || !mutex->lock)
+    return 0;
 
-  rc = mutex->lock(mutex->user);
-  if (rc < 0)
-    return rc;
-
-  __log_state.locked = true;
-  return rc;
+  return mutex->lock(mutex->user);
 }
 
 static int
-__log_state_mutex_unlock()
+__log_state_mutex_unlock(void)
 {
   struct log_mutex const *mutex = __log_state.mutex;
-  int                     rc;
 
-  if (!(mutex)
-   || !(mutex->lock)
-   || !(mutex->unlock))
-    return -1;
+  if (!mutex || !mutex->unlock)
+    return 0;
 
-  rc = mutex->unlock(mutex->user);
-  if (rc < 0)
-    return rc;
-
-  __log_state.locked = false;
-  return rc;
+  return mutex->unlock(mutex->user);
 }
 
-static __always_inline size_t
-__log_state_agents_count()
+static always_inline size_t
+__log_state_agents_count(void)
 {
-  return sizeof(__log_state.agents) / sizeof(0[__log_state.agents]);
+  return sizeof(__log_state.agents) / sizeof(*__log_state.agents);
 }
 
-static __always_inline
-struct log_agent const *
+static always_inline struct log_agent const *
 __log_state_agent(size_t index)
 {
   assert(index < __log_state_agents_count());
@@ -853,8 +858,8 @@ __log_state_init(char const *pexec, struct log_config const *config)
     return 1;
 
   pinfo->id   = getpid();
-  pinfo->name = strrchr(pexec, '/');
-  pinfo->name = pinfo->name ? pinfo->name + 1 : pexec ? pexec : "";
+  pinfo->name = pexec ? strrchr(pexec, '/') : nullptr;
+  pinfo->name = pinfo->name ? (pinfo->name + 1) : (pexec ? pexec : "");
 
   state->quiet = config->quiet;
   state->level = config->level;
@@ -868,7 +873,7 @@ __log_state_init(char const *pexec, struct log_config const *config)
     log_agent_add(&__log_agent_syslog);
 #endif
 #if USE_VI_LOG_MUTEX_PTHREAD
-  if (!config->no_pthread_mutex)
+  if (!config->no_pthread_mutex && !state->mutex)
     log_mutex_set(&__log_mutex_pthread);
 #endif
 
@@ -885,24 +890,24 @@ __log_state_init(char const *pexec, struct log_config const *config)
 }
 
 static void
-__log_state_fini()
+__log_state_fini(void)
 {
-  struct log_state       *state = &__log_state;
-  size_t                  index;
-  struct log_agent const *agent;
+  struct log_state *state = &__log_state;
 
-  if (!state->ready)
+  __log_state_mutex_lock();
+  if (!atomic_exchange_explicit(&state->ready, false, memory_order_acq_rel)) {
+    __log_state_mutex_unlock();
     return;
-
-  state->ready = false;
-
-  for (index = 0; index < __log_state_agents_count(); ++index) {
-    agent = __log_state_agent(index);
-    if (!agent || !agent->fini)
-      continue;
-
-    agent->fini(agent->user);
   }
+  __log_state_mutex_unlock();
+
+  for (size_t index = 0; index < __log_state_agents_count(); ++index) {
+    struct log_agent const *agent = __log_state_agent(index);
+    if (agent && agent->fini)
+      agent->fini(agent->user);
+  }
+
+  memset(state, 0, sizeof(*state));
 }
 
 int
@@ -913,7 +918,7 @@ log_init(char const *pexec, struct log_config const *config)
 }
 
 void
-log_fini()
+log_fini(void)
 {
   __log_state_fini();
 }
@@ -937,7 +942,7 @@ __log_init_ctor(int argc, char **argv, char **envp)
 
 static void
 __attribute__((__destructor__))
-__log_fini_dtor()
+__log_fini_dtor(void)
 {
   __log_state_fini();
 }
@@ -945,7 +950,7 @@ __log_fini_dtor()
 #endif // USE_VI_LOG_INITFINI_ARRAY
 
 static inline time_t
-__log_time()
+__log_time(void)
 {
   struct timespec ts;
   clock_gettime(CLOCK_REALTIME_COARSE, &ts);
@@ -1024,17 +1029,23 @@ log_exec(struct log_source_location        source_location,
 int
 log_agent_add(struct log_agent const *agent)
 {
-  size_t                   index;
-  struct log_agent const **agent_slot;
+  if (!agent)
+    return -EINVAL;
 
-  for (index = 0; index < __log_state_agents_count(); ++index) {
-    agent_slot = &__log_state.agents[index];
-    if (*agent_slot)
+  __log_state_mutex_lock();
+  for (size_t index = 0; index < __log_state_agents_count(); ++index) {
+    struct log_agent const **slot = &__log_state.agents[index];
+    if (*slot)
       continue;
 
-    *agent_slot = agent;
+    if (log_ready() && agent->init)
+      agent->init(agent->user, &__log_state.process_info);
+
+    *slot = agent;
+    __log_state_mutex_unlock();
     return (int)(index);
   }
+  __log_state_mutex_unlock();
 
   return -EBUSY;
 }
@@ -1042,28 +1053,28 @@ log_agent_add(struct log_agent const *agent)
 int
 log_mutex_set(struct log_mutex const *mutex)
 {
-  if (__log_state.locked)
-    return -1;
+  if (__log_state.ready)
+    return -EBUSY;
 
   if (!mutex
    || !mutex->lock
    || !mutex->unlock)
-    return -2;
+    return -EINVAL;
 
   __log_state.mutex = mutex;
   return 0;
 }
 
 log_level
-log_level_limit()
+log_level_limit(void)
 {
   return USE_VI_LOG_LEVEL_LIMIT;
 }
 
 log_level
-log_level_current()
+log_level_current(void)
 {
-  return __log_state.level;
+  return atomic_load_explicit(&__log_state.level, memory_order_relaxed);
 }
 
 int
@@ -1072,26 +1083,26 @@ log_level_set(log_level level)
   if (!(level <= log_level_limit()))
     return -ERANGE;
 
-  __log_state.level = level;
+  atomic_store_explicit(&__log_state.level, level, memory_order_relaxed);
   return 0;
 }
 
 bool
-log_quiet()
+log_quiet(void)
 {
-  return __log_state.quiet;
+  return atomic_load_explicit(&__log_state.quiet, memory_order_relaxed);
 }
 
 void
 log_quiet_set(bool quiet)
 {
-  __log_state.quiet = quiet;
+  atomic_store_explicit(&__log_state.quiet, quiet, memory_order_relaxed);
 }
 
 bool
-log_ready()
+log_ready(void)
 {
-  return __log_state.ready;
+  return atomic_load_explicit(&__log_state.ready, memory_order_acquire);
 }
 
 #if USE_VI_LOG_MISC_ARGP
@@ -1177,7 +1188,7 @@ __log_argp_parser(int key, char *arg, struct argp_state *state)
 }
 
 struct argp *
-log_argp()
+log_argp(void)
 {
   static struct argp_option options[] = {
     {
@@ -1222,7 +1233,7 @@ log_argp()
 
 #if USE_VI_LOG_AGENT_STDERR
 
-static __always_inline char const *
+static always_inline char const *
 __log_format_dsc_by_sym(int sym)
 {
   static char const *lookup[] = {
@@ -1243,7 +1254,7 @@ __log_format_dsc_by_sym(int sym)
 }
 
 static void
-__log_agent_stderr_format_dump()
+__log_agent_stderr_format_dump(void)
 {
   size_t index;
 

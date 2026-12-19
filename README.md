@@ -1,120 +1,120 @@
 # vi-log
 
-Headers-only logging library written in C language for C/C++ projects.
+header-only logging library for C17/C23 projects, inspired by [stb](https://github.com/nothings/stb).
 
-## Description
+## requirements
 
-This library was born from my desire to create an easy-to-use fast-to-setup logging library for C language.\
-It is also inspired by [stb single-file public domain libraries for C/C++](https://github.com/nothings/stb).
+- **compiler:** GCC or Clang with `-std=gnu17` or `-std=gnu23`
+- **platform:** Linux / POSIX (`open_memstream`, `localtime_r`, `clock_gettime`, optional `<syslog.h>`, `<pthread.h>`, and `<argp.h>`)
 
-## Features
+## structure
 
-Depends only on **Standard C library**.
+```text
+vi-log/
+├── vi-log.h                    # core declarations, auto-config, logging macros & implementation
+├── vi-log-common.h             # log level constants (`LOG_LEVEL_*`) & format token macros (`LOG_FMT*`)
+└── vi-log-config-template.h    # documented template for compile-time configuration macros (`VI_LOG_CFG_*`)
+```
 
-Support for compile-time configuration using **feature-test-macros**.\
-Support for search and auto-inclusion of a configuration header containing these macros.\
-Example of such header is [`vi-log-config-template.h`](./vi-log-config-template.h) which contains all supported macros with their documentation.
+## features
 
-Out of the box configurable logging agents (aka sinks):\
-**stderr agent** - outputs logging messages to ~~you guessed it~~ [**stderr** I/O stream](https://www.man7.org/linux/man-pages/man3/stderr.3.html) with configurable output format\
-**syslog agent** - outputs logging messages using [**system logger**](https://www.man7.org/linux/man-pages/man3/syslog.3.html)
+| | |
+| -- | -- |
+| **zero required external dependencies** | builds standalone against standard C / POSIX libraries (auto-integrates with [`<vi-lib/vi-lib.h>`](https://gitlab.com/vacuum-infinitum/vi-lib) if present) |
+| **compile-time auto-configuration** | configures via `-DVI_LOG_CFG_*` flags or auto-included `vi-log-config.h` (`VI_LOG_CONFIG_LOCAL`) |
+| **zero-overhead call stripping** | `Log<lvl>(...)` calls above `VI_LOG_CFG_LEVEL_LIMIT` collapse to `discard(...)` without triggering unused-variable warnings |
+| **built-in & custom agents** | ships with configurable `stderr` and `syslog` sinks plus `log_agent_add(...)` for custom sinks |
+| **optional thread-safety & lifecycle hooks** | built-in `pthread_mutex_t` locking (`VI_LOG_CFG_MUTEX_PTHREAD`) and ELF `__constructor`/`__destructor` auto-init (`VI_LOG_CFG_INITFINI_ARRAY`) |
+| **optional `<argp.h>` integration** | drop-in `--log-level` and `--log-quiet` CLI option parser (`VI_LOG_CFG_MISC_ARGP`) |
 
-Support for **user-defined (aka custom)** logging agents.
+## usage
 
-Support for **stripping of logging calls** that exceed configured log level limit.\
-Which helps with the task of stripping logging calls based on release/debug version of an application.
+0. easiest way to start is to clone (or copy) this repository into your project source tree, e.g. `src/vi-log` or `src/third_party/vi-log`
+1. add `vi-log`'s parent directory to your include paths (`-I...`)
+2. *(optional)* copy `vi-log-config-template.h` to `vi-log-config.h` in your include path (or pass `-DVI_LOG_CFG_*` flags) to configure agents, levels, and output format
+3. define `VI_LOG_IMPLEMENTATION` (or `VI_LIB_IMPLEMENTATION`) in **exactly one** `.c` translation unit before including `<vi-log/vi-log.h>`
+4. initialize via `log_init(...)` (or enable `VI_LOG_CFG_INITFINI_ARRAY`) and log with `LogE` / `LogW` / `LogI` / `LogD` / `LogT`
+5. ???
+6. profit
 
-Support for **auto initialization/finalization** using **init_array/fini_array sections of ELF binaries**.
+## example
 
-Documentation is WIP.\
-Most features and functions are self-explanatory, but I have tried to explain other in as much detail as possible.
-
-## Usage
-
-1. Copy [`vi-log.h`](./vi-log.h) and [`vi-log-common.h`](./vi-log-common.h) in a desirable place where your compiler can find them.
-
-2. Provide feature-test-macros for library configuration.\
-   Either via compilation command line or via configuration header.\
-   *This step is optional if user is satisfied with default library configuration and desires to add a custom logging agent.*
-
-3. As for most **stb-like libraries** you should select *exactly one* C/C++ source file that actually instantiates the code,\
-   preferably a file you're not editing frequently. This file should define one of the implementation macros:\
-   `VI_LOG_IMPLEMENTATION` or `VI_LIB_IMPLEMENTATION` to actually enable the function definitions.
-
-4. Create and add custom logging agents. using `log_agent_add(...)` function.\
-   *This step is optional if user is satisfied with out-of-the-box logging agents and enabled at least one during step 2.*
-
-5. Initialize library.
-
-6. Use [`vi-log.h`](./vi-log.h) header throughout your project, log messages using `Log<lvl>(...)` macro-functions.
-
-7. ***???***
-
-8. ***PROFIT***
-
-## Examples
-
-### minimal setup for stderr-agent with custom logging levels
+minimal setup using an auto-included `vi-log-config.h` with the `stderr` agent and compile-time level stripping:
 
 ```c
-// vi-log-config.h
-//   file with custom configuration that will be found by <vi-log.h>
+/* vi-log-config.h (auto-discovered via __has_include) */
 #ifndef __VI_LOG_CONFIG_H
 #define __VI_LOG_CONFIG_H
 
-#define VI_LOG_CFG_LEVEL        LOG_LEVEL_WRN // set initial logging level
-#define VI_LOG_CFG_LEVEL_LIMIT  LOG_LEVEL_INF // set maximal logging level
-#define VI_LOG_CFG_AGENT_STDERR 1             // enable stderr logging agent
+#define VI_LOG_CFG_LEVEL        LOG_LEVEL_WRN /* initial runtime log level */
+#define VI_LOG_CFG_LEVEL_LIMIT  LOG_LEVEL_INF /* compile-time ceiling (LogD/LogT stripped) */
+#define VI_LOG_CFG_AGENT_STDERR 1             /* enable built-in stderr agent */
 
-#endif//__VI_LOG_CONFIG_H
+#endif // __VI_LOG_CONFIG_H
+```
 
-// main.c
-//   because we have only one source file it will also contain an implementation
+```c
+/* main.c */
 #define VI_LOG_IMPLEMENTATION
-#include <vi-log.h>
+#include <vi-log/vi-log.h>
 
-int main(int argc, char **argv) {
-  // 1. initialize library with defaults
+int
+main(int argc, char **argv)
+{
+  /* 1. initialize logger (or automate via VI_LOG_CFG_INITFINI_ARRAY) */
   log_init(argv[0], nullptr);
 
-  // 2. use macros to log messages
+  /* 2. log messages (LogE/LogW emitted; LogI filtered at runtime) */
   if (argc < 2) {
-    // this message will be printed
-    LogE("Expected at least one argument");
+    LogE("expected at least one argument");
+    log_fini();
     return 1;
   }
 
-  if (argc > 2) {
-    // this message will be printed
-    LogW("Got too many arguments, only the first will be used");
-  }
+  if (argc > 2)
+    LogW("got too many arguments, only the first will be used");
 
-  // this message will NOT be printed because initial logging level is LOG_LEVEL_WRN
-  LogI("Hello %s?", argv[1]);
+  LogI("hello %s? (suppressed while level is WRN)", argv[1]);
 
-  { // this logging calls will be STRIPPED because maximal logging level is LOG_LEVEL_INF
-    LogD("%d", 42);
-    LogT("%zu", sizeof(int));
-  }
+  /* stripped at compile time because LOG_LEVEL_DBG/TRC > VI_LOG_CFG_LEVEL_LIMIT */
+  LogD("debug value: %d", 42);
+  LogT("sizeof(int): %zu", sizeof(int));
 
-  // change log level at runtime
+  /* 3. adjust runtime level up to VI_LOG_CFG_LEVEL_LIMIT */
   log_level_set(LOG_LEVEL_INF);
+  LogI("hello %s!", argv[1]);
 
-  LogI("Hello %s!", argv[1]);
+  /* ignored because LOG_LEVEL_TRC exceeds VI_LOG_CFG_LEVEL_LIMIT */
+  log_level_set(LOG_LEVEL_TRC);
 
-  { // this is a no-op because LOG_LEVEL_TRC is greater than maximal logging level
-    log_level_set(LOG_LEVEL_TRC);
-  }
-
-  // skip any messages after this call
+  /* 4. mute all output, after this call any Log* calls will be ignored */
   log_quiet_set(true);
 
-  // 3. finalize library
+  /* 5. clean up */
   log_fini();
   return 0;
 }
 ```
 
-## License
+## configuration macros
 
-Licensed under the [MIT License](./LICENSE).
+all macros are documented in [`vi-log-config-template.h`](./vi-log-config-template.h) and can be set via `vi-log-config.h` or `-D` flags:
+
+```c
+#define VI_LOG_IMPLEMENTATION            // instantiate function definitions (or define VI_LIB_IMPLEMENTATION)
+#define VI_LOG_CONFIG_LOCAL "custom.h"   // override default "vi-log-config.h" auto-include path
+
+#define VI_LOG_CFG_LEVEL                 // initial runtime log level (default: DBG in debug, ERR when NDEBUG)
+#define VI_LOG_CFG_LEVEL_LIMIT           // max allowed level; strips calls above limit (default: LOG_LEVEL_TRC)
+#define VI_LOG_CFG_AGENT_STDERR          // enable built-in stderr agent (1/0)
+#define VI_LOG_CFG_AGENT_STDERR_FORMAT   // custom LOG_FMTARR(...) format for stderr output
+#define VI_LOG_CFG_AGENT_SYSLOG          // enable built-in <syslog.h> agent (1/0)
+#define VI_LOG_CFG_AGENTS_EXT_COUNT      // extra slots for custom agents via log_agent_add()
+#define VI_LOG_CFG_MUTEX_PTHREAD         // enable built-in pthread_mutex_t synchronization (1/0)
+#define VI_LOG_CFG_INITFINI_ARRAY        // auto-run log_init/log_fini via ELF constructor/destructor (1/0)
+#define VI_LOG_CFG_MISC                  // enable all misc helpers (LogErrno, LogSigno, log_argp) (1/0)
+```
+
+## license
+
+[MIT](./LICENSE)
