@@ -1283,7 +1283,7 @@ __log_agent_stderr_format_dump(void)
 #endif // USE_VI_LOG_AGENT_STDERR
 
 void
-log_config_dump()
+log_config_dump(void)
 {
   printf("Using: "
 #if   (USE_VI_LOG_CONFIG_TYPE == 0)
