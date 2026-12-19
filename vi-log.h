@@ -806,7 +806,6 @@ struct log_state {
   _Atomic(log_level)             level;
   atomic_bool                    quiet;
   atomic_bool                    ready;
-  atomic_bool                    locked;
 };
 
 static struct log_state __log_state;
